@@ -1103,7 +1103,9 @@ pub mod client {
                     }
                 }
                 StartPara::Logon(username, password) => {
-                    let exe = std::env::current_exe()?.to_string_lossy().to_string();
+                    let mut exe = std::env::current_exe()?.to_string_lossy().to_string();
+                    let mut custom = std::env::current_dir()?;
+                    custom.push("custom.txt");
                     {
                         if let Some(dir) = Path::new(&exe).parent() {
                             if let Err(err) = set_path_permission(
@@ -1113,6 +1115,62 @@ pub mod client {
                                 clear_runtime_shmem_state();
                                 bail!("Failed to set permission of {:?}: {}", dir, err);
                             }
+                        }
+                    }
+                    #[cfg(not(feature = "flutter"))]
+                    if let Some((dir, dst)) =
+                        crate::platform::windows::portable_service_logon_helper_paths()
+                    {
+                        let cleanup_helper_artifacts = || {
+                            if Path::new(&exe) != dst {
+                                std::fs::remove_file(&dst).ok();
+                            }
+                            std::fs::remove_file(dir.join("custom.txt")).ok();
+                            std::fs::remove_dir(&dir).ok();
+                        };
+                        let mut use_logon_helper_exe = false;
+                        if let Err(err) = std::fs::create_dir_all(&dir) {
+                            log::warn!(
+                                "Failed to create portable service logon helper dir {:?}: {}",
+                                dir,
+                                err
+                            );
+                        } else if let Err(err) = std::fs::copy(&exe, &dst) {
+                            log::warn!(
+                                "Failed to copy portable service logon helper binary from '{}' to {:?}: {}",
+                                exe,
+                                dst,
+                                err
+                            );
+                            cleanup_helper_artifacts();
+                        } else if !dst.exists() {
+                            log::warn!(
+                                "Portable service logon helper binary missing after copy: {:?}",
+                                dst
+                            );
+                            cleanup_helper_artifacts();
+                        } else if let Err(err) = std::fs::copy(&custom, dir.join("custom.txt")) {
+                            log::warn!(
+                                "Failed to copy custom.txt from '{:?}' to helper directory {:?}: {}",
+                                custom,
+                                dir,
+                                err
+                            );
+                            cleanup_helper_artifacts();
+                        } else if let Err(err) =
+                            set_path_permission(&dir, FILE_GENERIC_READ.0 | FILE_GENERIC_EXECUTE.0)
+                        {
+                            log::warn!(
+                                "Failed to set portable service logon helper path permission for {:?}: {}",
+                                dir,
+                                err
+                            );
+                            cleanup_helper_artifacts();
+                        } else {
+                            use_logon_helper_exe = true;
+                        }
+                        if use_logon_helper_exe {
+                            exe = dst.to_string_lossy().to_string();
                         }
                     }
                     if let Err(e) = crate::platform::windows::create_process_with_logon(
