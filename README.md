@@ -1,3 +1,12 @@
+This is a fork of [rustdesk](https://github.com/rustdesk/rustdesk). <br>
+You can find the Kdesign-specific changes under the [kdesign-Branch](https://github.com/KdesignGmbH/rustdesk/tree/kdesign). <br>
+Changes were base on the work of [bryangerlach's rdgen](https://github.com/bryangerlach/rdgen/blob/master/.github/workflows/generator-windows-x86.yml). <br>
+
+
+Following is the original README
+
+----
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •
