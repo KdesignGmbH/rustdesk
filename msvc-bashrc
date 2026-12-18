@@ -1,0 +1,8 @@
+[[ ! -f ~/.bashrc ]] || source ~/.bashrc
+
+if msvc_bin=$(cygpath -u "$MSVC_BIN"); then
+    export PATH="$msvc_bin:$PATH"
+    hash -r
+else
+    echo "Failed to convert MSVC linker path" >&2
+fi
